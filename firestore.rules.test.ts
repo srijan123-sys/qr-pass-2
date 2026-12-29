@@ -1,0 +1,182 @@
+/**
+ * Phase 0 Security Test Specification for QR Pass Firestore Rules.
+ * Verifies all 12 adversarial "Dirty Dozen" payloads are denied with PERMISSION_DENIED.
+ */
+
+export interface SecurityTestCase {
+  id: number;
+  name: string;
+  collectionPath: string;
+  operation: 'create' | 'update' | 'delete' | 'get' | 'list';
+  actor: { uid: string; email: string; email_verified: boolean };
+  payload?: Record<string, unknown>;
+  expected: 'PERMISSION_DENIED';
+  enforcedBy: string;
+}
+
+export const dirtyDozenTests: SecurityTestCase[] = [
+  {
+    id: 1,
+    name: 'Self-Admin Escalation on Signup',
+    collectionPath: '/users/attacker_uid',
+    operation: 'create',
+    actor: { uid: 'attacker_uid', email: 'attacker@example.com', email_verified: true },
+    payload: {
+      uid: 'attacker_uid',
+      displayName: 'Attacker',
+      email: 'attacker@example.com',
+      photoURL: '',
+      role: 'admin',
+    },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: "isValidUserProfile(incoming()) && incoming().role == 'member'",
+  },
+  {
+    id: 2,
+    name: 'Shadow Field Injection on Pass Create',
+    collectionPath: '/passes/pass_shadow_01',
+    operation: 'create',
+    actor: { uid: 'user_a', email: 'a@example.com', email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      passCode: 'QRP-ABC12345',
+      holderName: 'Jane Doe',
+      holderEmail: 'jane@example.com',
+      organization: 'Acme',
+      passType: 'Visitor',
+      accessZone: 'Main Hall',
+      status: 'active',
+      validUntil: '2026-12-31',
+      checkInCount: 0,
+      notes: '',
+      isVerifiedAdmin: true,
+    },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'data.keys().hasOnly([...]) inside isValidQrPass()',
+  },
+  {
+    id: 3,
+    name: 'Identity Spoofing on Pass Create',
+    collectionPath: '/passes/pass_spoof_01',
+    operation: 'create',
+    actor: { uid: 'attacker_uid', email: 'attacker@example.com', email_verified: true },
+    payload: {
+      ownerId: 'victim_uid',
+      passCode: 'QRP-SPOOF999',
+      holderName: 'Spoofed',
+      holderEmail: 'spoof@example.com',
+      organization: '',
+      passType: 'VIP',
+      accessZone: 'All',
+      status: 'active',
+      validUntil: '2026-12-31',
+      checkInCount: 0,
+      notes: '',
+    },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'data.ownerId == request.auth.uid',
+  },
+  {
+    id: 4,
+    name: 'ID Poisoning Attack',
+    collectionPath: `/passes/${'A'.repeat(200)}`,
+    operation: 'create',
+    actor: { uid: 'user_a', email: 'a@example.com', email_verified: true },
+    payload: { ownerId: 'user_a' },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'isValidId(passId)',
+  },
+  {
+    id: 5,
+    name: 'Email Spoofing (Unverified Admin Email)',
+    collectionPath: '/donations/victim_donation_01',
+    operation: 'get',
+    actor: { uid: 'attacker_uid', email: 'thewisdom620@gmail.com', email_verified: false },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'isAdmin() requires request.auth.token.email_verified == true',
+  },
+  {
+    id: 6,
+    name: 'PII Blanket Read on Donations',
+    collectionPath: '/donations/victim_donation_01',
+    operation: 'get',
+    actor: { uid: 'other_user', email: 'other@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'existing().donorUid == request.auth.uid || isAdmin()',
+  },
+  {
+    id: 7,
+    name: 'Unscoped List Scraping on Passes',
+    collectionPath: '/passes',
+    operation: 'list',
+    actor: { uid: 'other_user', email: 'other@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin())',
+  },
+  {
+    id: 8,
+    name: 'Orphaned Scan Log',
+    collectionPath: '/scanLogs/log_orphan_01',
+    operation: 'create',
+    actor: { uid: 'user_a', email: 'a@example.com', email_verified: true },
+    payload: {
+      passId: 'non_existent_pass',
+      ownerId: 'user_a',
+      passCode: 'QRP-NONE0001',
+      holderName: 'Ghost',
+      action: 'check_in',
+      gate: 'Gate A',
+      verifiedByEmail: 'a@example.com',
+    },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'exists(/databases/$(database)/documents/passes/$(incoming().passId))',
+  },
+  {
+    id: 9,
+    name: 'Cross-Tenant Scan Log Forgery',
+    collectionPath: '/scanLogs/log_cross_01',
+    operation: 'create',
+    actor: { uid: 'attacker_uid', email: 'attacker@example.com', email_verified: true },
+    payload: {
+      passId: 'victim_pass_01',
+      ownerId: 'attacker_uid',
+      passCode: 'QRP-VICTIM01',
+      holderName: 'Victim',
+      action: 'check_in',
+      gate: 'Gate A',
+      verifiedByEmail: 'attacker@example.com',
+    },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'get(/databases/$(database)/documents/passes/$(incoming().passId)).data.ownerId == request.auth.uid',
+  },
+  {
+    id: 10,
+    name: 'Terminal State Unlocking',
+    collectionPath: '/passes/revoked_pass_01',
+    operation: 'update',
+    actor: { uid: 'user_a', email: 'a@example.com', email_verified: true },
+    payload: { status: 'active' },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: "existing().status in ['active', 'checked_in']",
+  },
+  {
+    id: 11,
+    name: 'Value Poisoning on Update',
+    collectionPath: '/passes/active_pass_01',
+    operation: 'update',
+    actor: { uid: 'user_a', email: 'a@example.com', email_verified: true },
+    payload: { checkInCount: '999' },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'isValidQrPass(incoming()) requires data.checkInCount is int',
+  },
+  {
+    id: 12,
+    name: 'Donation Tampering / Receipt Alteration',
+    collectionPath: '/donations/don_01',
+    operation: 'update',
+    actor: { uid: 'user_a', email: 'a@example.com', email_verified: true },
+    payload: { amount: 999999 },
+    expected: 'PERMISSION_DENIED',
+    enforcedBy: 'allow update, delete: if false;',
+  },
+];

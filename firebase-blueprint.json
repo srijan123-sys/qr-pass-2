@@ -1,0 +1,390 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile created upon Google Sign-Up or Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Full display name from Google account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150,
+          "description": "Verified email address from Google account."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Avatar URL from Google account."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member"],
+          "description": "Standard member role enforced on self-registration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "role", "createdAt", "updatedAt"]
+    },
+    "QrPass": {
+      "title": "QR Pass",
+      "description": "Digital QR access pass managed inside the QR Pass dashboard.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the organizer who created and manages this pass."
+        },
+        "passCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^QRP-[A-Z0-9]{6,12}$",
+          "description": "Unique pass identifier encoded inside the QR code."
+        },
+        "holderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name of the pass holder."
+        },
+        "holderEmail": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Contact email of the pass holder."
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Company, institution, or group affiliation."
+        },
+        "passType": {
+          "type": "string",
+          "enum": ["Visitor", "Event", "VIP", "Staff", "Campus"],
+          "description": "Category of QR access pass."
+        },
+        "accessZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Permitted gate, hall, or security zone."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "checked_in", "expired", "revoked"],
+          "description": "Lifecycle state of the pass."
+        },
+        "validUntil": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Expiration date in YYYY-MM-DD format."
+        },
+        "checkInCount": {
+          "type": "integer",
+          "description": "Total number of completed check-ins."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional gate instructions or pass notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of pass issuance."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "passCode",
+        "holderName",
+        "holderEmail",
+        "organization",
+        "passType",
+        "accessZone",
+        "status",
+        "validUntil",
+        "checkInCount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScanLog": {
+      "title": "QR Scan Log",
+      "description": "Immutable verification audit record created whenever a QR pass is scanned or checked in.",
+      "type": "object",
+      "properties": {
+        "passId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the referenced QR pass."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the pass owner / organizer."
+        },
+        "passCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^QRP-[A-Z0-9]{6,12}$",
+          "description": "Pass code that was scanned."
+        },
+        "holderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Pass holder name at time of scan."
+        },
+        "action": {
+          "type": "string",
+          "enum": ["check_in", "check_out", "verified", "denied"],
+          "description": "Outcome recorded at the checkpoint."
+        },
+        "gate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Checkpoint or entrance gate name."
+        },
+        "verifiedByEmail": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Email of the operator who performed the scan."
+        },
+        "scannedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the scan event."
+        }
+      },
+      "required": [
+        "passId",
+        "ownerId",
+        "passCode",
+        "holderName",
+        "action",
+        "gate",
+        "verifiedByEmail",
+        "scannedAt"
+      ]
+    },
+    "Donation": {
+      "title": "Donation Receipt",
+      "description": "Private verified donation record owned by the signed-in donor.",
+      "type": "object",
+      "properties": {
+        "donorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated donor."
+        },
+        "donorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Donor name on receipt."
+        },
+        "donorEmail": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Donor email for payment receipt."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Donation amount in major currency units."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "INR", "EUR", "GBP"],
+          "description": "ISO 4217 currency code."
+        },
+        "cadence": {
+          "type": "string",
+          "enum": ["one_time", "monthly"],
+          "description": "Donation frequency."
+        },
+        "cause": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Designated fund or initiative."
+        },
+        "gateway": {
+          "type": "string",
+          "enum": ["stripe", "razorpay", "sandbox"],
+          "description": "Payment gateway used to authorize the charge."
+        },
+        "transactionId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Gateway transaction or session reference."
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^RCP-[A-Z0-9\\-]+$",
+          "description": "Human-readable verified receipt number."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Verified settlement status."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional supporter note."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether donor chose to hide name on supporter wall."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of donation confirmation."
+        }
+      },
+      "required": [
+        "donorUid",
+        "donorName",
+        "donorEmail",
+        "amount",
+        "currency",
+        "cadence",
+        "cause",
+        "gateway",
+        "transactionId",
+        "receiptNumber",
+        "status",
+        "message",
+        "isAnonymous",
+        "createdAt"
+      ]
+    },
+    "SupporterEntry": {
+      "title": "Public Supporter Entry",
+      "description": "Non-PII public supporter wall entry linked to a verified donation.",
+      "type": "object",
+      "properties": {
+        "donorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the donor who posted this entry."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public supporter name or 'Anonymous Supporter'."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Contribution amount."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "INR", "EUR", "GBP"],
+          "description": "ISO currency code."
+        },
+        "cadence": {
+          "type": "string",
+          "enum": ["one_time", "monthly"],
+          "description": "Contribution cadence."
+        },
+        "cause": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Supported initiative."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional public message."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Always true for visible supporter wall records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of contribution."
+        }
+      },
+      "required": [
+        "donorUid",
+        "displayName",
+        "amount",
+        "currency",
+        "cadence",
+        "cause",
+        "message",
+        "isPublic",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles keyed by Firebase Auth UID."
+    },
+    "/passes/{passId}": {
+      "schema": { "$ref": "#/entities/QrPass" },
+      "description": "QR access passes owned and managed by authenticated organizers."
+    },
+    "/scanLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ScanLog" },
+      "description": "Immutable QR checkpoint scan audit logs referencing existing passes."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/Donation" },
+      "description": "Private verified donation receipts accessible only to the donor or admin."
+    },
+    "/supporters/{supporterId}": {
+      "schema": { "$ref": "#/entities/SupporterEntry" },
+      "description": "Public non-PII supporter recognition feed without emails or sensitive data."
+    }
+  }
+}

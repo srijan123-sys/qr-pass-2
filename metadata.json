@@ -1,0 +1,6 @@
+{
+  "name": "QR Pass — Access & Donation Hub",
+  "description": "QR-based pass management dashboard with Google Sign-In/Sign-Up, real-time QR generation & checkpoint verification, and a payment-gateway-enabled donation portal.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

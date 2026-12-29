@@ -1,0 +1,279 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'thewisdom620@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.role is string && data.role in ['member'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: QrPass
+    function isValidQrPass(data) {
+      return data.keys().hasAll([
+          'ownerId', 'passCode', 'holderName', 'holderEmail', 'organization',
+          'passType', 'accessZone', 'status', 'validUntil', 'checkInCount',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'passCode', 'holderName', 'holderEmail', 'organization',
+          'passType', 'accessZone', 'status', 'validUntil', 'checkInCount',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.passCode is string && data.passCode.size() >= 10 && data.passCode.size() <= 20 && data.passCode.matches('^QRP-[A-Z0-9]{6,12}$') &&
+        data.holderName is string && data.holderName.size() >= 2 && data.holderName.size() <= 100 &&
+        data.holderEmail is string && data.holderEmail.size() <= 150 &&
+        data.organization is string && data.organization.size() <= 100 &&
+        data.passType is string && data.passType in ['Visitor', 'Event', 'VIP', 'Staff', 'Campus'] &&
+        data.accessZone is string && data.accessZone.size() >= 1 && data.accessZone.size() <= 60 &&
+        data.status is string && data.status in ['active', 'checked_in', 'expired', 'revoked'] &&
+        data.validUntil is string && data.validUntil.size() >= 8 && data.validUntil.size() <= 32 && data.validUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.checkInCount is int && data.checkInCount >= 0 && data.checkInCount <= 10000 &&
+        data.notes is string && data.notes.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ScanLog
+    function isValidScanLog(data) {
+      return data.keys().hasAll([
+          'passId', 'ownerId', 'passCode', 'holderName',
+          'action', 'gate', 'verifiedByEmail', 'scannedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'passId', 'ownerId', 'passCode', 'holderName',
+          'action', 'gate', 'verifiedByEmail', 'scannedAt'
+        ]) &&
+        data.passId is string && data.passId.size() >= 1 && data.passId.size() <= 128 && data.passId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.passCode is string && data.passCode.size() >= 10 && data.passCode.size() <= 20 && data.passCode.matches('^QRP-[A-Z0-9]{6,12}$') &&
+        data.holderName is string && data.holderName.size() >= 1 && data.holderName.size() <= 100 &&
+        data.action is string && data.action in ['check_in', 'check_out', 'verified', 'denied'] &&
+        data.gate is string && data.gate.size() >= 1 && data.gate.size() <= 60 &&
+        data.verifiedByEmail is string && data.verifiedByEmail.size() <= 150 &&
+        data.scannedAt is timestamp;
+    }
+
+    // Validation blueprint: Donation
+    function isValidDonation(data) {
+      return data.keys().hasAll([
+          'donorUid', 'donorName', 'donorEmail', 'amount', 'currency',
+          'cadence', 'cause', 'gateway', 'transactionId', 'receiptNumber',
+          'status', 'message', 'isAnonymous', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'donorUid', 'donorName', 'donorEmail', 'amount', 'currency',
+          'cadence', 'cause', 'gateway', 'transactionId', 'receiptNumber',
+          'status', 'message', 'isAnonymous', 'createdAt'
+        ]) &&
+        data.donorUid is string && data.donorUid.size() >= 1 && data.donorUid.size() <= 128 && data.donorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 100 &&
+        data.donorEmail is string && data.donorEmail.size() >= 3 && data.donorEmail.size() <= 150 &&
+        data.amount is number && data.amount >= 1 && data.amount <= 100000 &&
+        data.currency is string && data.currency in ['USD', 'INR', 'EUR', 'GBP'] &&
+        data.cadence is string && data.cadence in ['one_time', 'monthly'] &&
+        data.cause is string && data.cause.size() >= 1 && data.cause.size() <= 80 &&
+        data.gateway is string && data.gateway in ['stripe', 'razorpay', 'sandbox'] &&
+        data.transactionId is string && data.transactionId.size() >= 6 && data.transactionId.size() <= 120 && data.transactionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.receiptNumber is string && data.receiptNumber.size() >= 6 && data.receiptNumber.size() <= 40 && data.receiptNumber.matches('^RCP-[A-Z0-9\\-]+$') &&
+        data.status is string && data.status == 'completed' &&
+        data.message is string && data.message.size() <= 240 &&
+        data.isAnonymous is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: Public SupporterEntry (zero PII)
+    function isValidSupporterEntry(data) {
+      return data.keys().hasAll([
+          'donorUid', 'displayName', 'amount', 'currency',
+          'cadence', 'cause', 'message', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'donorUid', 'displayName', 'amount', 'currency',
+          'cadence', 'cause', 'message', 'isPublic', 'createdAt'
+        ]) &&
+        data.donorUid is string && data.donorUid.size() >= 1 && data.donorUid.size() <= 128 && data.donorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.amount is number && data.amount >= 1 && data.amount <= 100000 &&
+        data.currency is string && data.currency in ['USD', 'INR', 'EUR', 'GBP'] &&
+        data.cadence is string && data.cadence in ['one_time', 'monthly'] &&
+        data.cause is string && data.cause.size() >= 1 && data.cause.size() <= 80 &&
+        data.message is string && data.message.size() <= 240 &&
+        data.isPublic is bool && data.isPublic == true &&
+        data.createdAt is timestamp;
+    }
+
+    // Admin registry (server/console managed only)
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    // Private user profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'member' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // QR Passes collection
+    match /passes/{passId} {
+      allow get: if isSignedIn() && isValidId(passId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedEmail() &&
+        isValidId(passId) &&
+        isValidQrPass(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().checkInCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(passId) &&
+        isValidQrPass(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().passCode == existing().passCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status in ['active', 'checked_in'] &&
+            (
+              // Action 1: Check-in / check-out scan transition
+              (
+                incoming().status in ['active', 'checked_in'] &&
+                incoming().checkInCount >= existing().checkInCount &&
+                incoming().checkInCount <= existing().checkInCount + 1 &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkInCount', 'updatedAt'])
+              ) ||
+              // Action 2: Revoke or mark expired (terminal state)
+              (
+                incoming().status in ['revoked', 'expired'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              ) ||
+              // Action 3: Edit pass details while non-terminal
+              (
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'holderName', 'holderEmail', 'organization', 'passType',
+                  'accessZone', 'validUntil', 'notes', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isVerifiedEmail() &&
+        isValidId(passId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Immutable QR Scan Audit Logs
+    match /scanLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedEmail() &&
+        isValidId(logId) &&
+        isValidScanLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().scannedAt == request.time &&
+        exists(/databases/$(database)/documents/passes/$(incoming().passId)) &&
+        (
+          get(/databases/$(database)/documents/passes/$(incoming().passId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+      allow update, delete: if false;
+    }
+
+    // Private Donation Receipts (PII isolated & immutable)
+    match /donations/{donationId} {
+      allow get: if isSignedIn() && isValidId(donationId) && (existing().donorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().donorUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedEmail() &&
+        isValidId(donationId) &&
+        isValidDonation(incoming()) &&
+        incoming().donorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Public Non-PII Supporter Recognition Wall
+    match /supporters/{supporterId} {
+      allow get: if isValidId(supporterId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerifiedEmail() &&
+        isValidId(supporterId) &&
+        isValidSupporterEntry(incoming()) &&
+        incoming().donorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
